@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>JOE Électricité — Le Jeu : Dépanneur Solo</title>
+<style>
+:root{
+  --navy:#0D2A5E; --navy2:#16397a; --blue:#5474FC; --orange:#FF7A1A; --orange2:#FFB877;
+  --ok:#22b573; --bad:#e5484d; --bg:#0a1730; --panel:#10244c; --line:#26427a; --txt:#e9eefb; --mut:#9fb0d6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:var(--blue);color:#fff;font-weight:600;transition:transform .08s,filter .15s}
+button:hover{filter:brightness(1.12)} button:active{transform:scale(.97)}
+button.sec{background:#2a4683} button.warn{background:var(--orange)} button.bad{background:var(--bad)} button.ok{background:var(--ok)}
+button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+#hud{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 12px;background:var(--navy);border-bottom:3px solid var(--orange)}
+#hud .brand{font-weight:800;letter-spacing:.5px;margin-right:6px} #hud .brand b{color:var(--orange)}
+.chip{background:#0b1f45;border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;font-size:14px}
+.chip.slot{border-color:var(--orange);color:var(--orange2)}
+.bar{display:inline-block;width:60px;height:8px;background:#22355f;border-radius:6px;vertical-align:middle;overflow:hidden;margin-left:4px}
+.bar i{display:block;height:100%;background:var(--ok)}
+#main{display:grid;grid-template-columns:1fr 360px;min-height:0}
+#mapwrap{position:relative;min-height:0}
+canvas{display:block;width:100%;height:100%}
+#side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#side h3{margin:0;padding:10px 12px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--orange2)}
+#actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+#actions button{flex:1 1 auto;padding:8px 10px;font-size:14px}
+#calls{padding:0 12px;overflow:auto;flex:0 1 auto;max-height:46%}
+.call{background:#0b1f45;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.call.urg{border-left-color:var(--bad)} .call.retour{border-left-color:var(--ok)}
+.call .t{font-weight:700} .call .d{color:var(--mut);font-size:13px;margin:2px 0 6px}
+.call .row{display:flex;gap:6px} .call button{padding:6px 10px;font-size:13px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#2a4683;margin-right:4px}
+.tag.u{background:var(--bad)} .tag.r{background:var(--ok)}
+#log{flex:1;overflow:auto;padding:4px 12px 12px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+#log div{padding:2px 0;border-bottom:1px dashed #20396b} #log b{color:var(--txt)}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(4,10,25,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:10px}
+#modal.on{display:flex}
+#box{background:#f4f6fb;color:#13213f;border-radius:16px;max-width:860px;width:100%;max-height:96vh;overflow:auto;box-shadow:0 20px 60px #000a;border-top:6px solid var(--orange)}
+#box header{background:var(--navy);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:2}
+#box header h2{margin:0;font-size:18px}
+#box header .st{font-size:13px;color:var(--orange2);white-space:nowrap}
+#box .bd{padding:14px 18px 18px}
+#box p{margin:6px 0 10px}
+.steps{display:flex;gap:4px;margin:0 0 12px;flex-wrap:wrap}
+.steps span{font-size:11px;padding:3px 8px;border-radius:999px;background:#dfe5f2;color:#4a5a80;font-weight:700}
+.steps span.on{background:var(--navy);color:#fff} .steps span.done{background:#cfeedd;color:#137a48}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.opt{background:#fff;border:2px solid #d3dae6;border-radius:12px;padding:10px;cursor:pointer;user-select:none;transition:.12s;position:relative}
+.opt:hover{border-color:var(--blue)} .opt.sel{border-color:var(--navy);background:#e6ecfb;box-shadow:inset 0 0 0 1px var(--navy)}
+.opt.good{border-color:var(--ok);background:#e5f7ee} .opt.wrong{border-color:var(--bad);background:#fdecec}
+.opt .ic{font-size:24px} .opt small{display:block;color:#5d6b8c}
+.opt .num{position:absolute;top:6px;right:8px;background:var(--navy);color:#fff;border-radius:999px;width:24px;height:24px;display:grid;place-items:center;font-weight:800;font-size:13px}
+.client{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #d3dae6;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.client .av{font-size:40px;line-height:1}
+.client .q{font-style:italic}
+.info{background:#e9eefb;border-left:4px solid var(--blue);padding:8px 12px;border-radius:8px;margin:8px 0;font-size:14px}
+.alert{background:#fff0e2;border-left:4px solid var(--orange);padding:8px 12px;border-radius:8px;margin:8px 0;font-size:14px;color:#7a3500}
+.fb-ok{background:#e5f7ee;border-left:4px solid var(--ok);padding:8px 12px;border-radius:8px;margin:8px 0}
+.fb-bad{background:#fdecec;border-left:4px solid var(--bad);padding:8px 12px;border-radius:8px;margin:8px 0}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+table.f{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:10px;overflow:hidden}
+table.f td,table.f th{padding:6px 10px;border-bottom:1px solid #e3e8f2;text-align:left}
+table.f th{background:#eaeef6;color:var(--navy)} table.f td.p{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.f tr.tot td{font-weight:800;background:#fff1e4;color:#a64400}
+.seg{display:inline-flex;border:2px solid var(--navy);border-radius:10px;overflow:hidden;margin:2px 6px 6px 0}
+.seg button{border-radius:0;background:#fff;color:var(--navy);padding:6px 12px}
+.seg button.on{background:var(--navy);color:#fff}
+/* tableau électrique */
+.tab{background:#e8ebf1;border:3px solid #9aa6bd;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px}
+.rail{display:flex;gap:6px;align-items:stretch;background:repeating-linear-gradient(#c7ceda 0 3px,#d6dce6 3px 6px);padding:8px;border-radius:8px;flex-wrap:wrap}
+.mod{width:92px;background:#fff;border:1px solid #9aa6bd;border-radius:6px;padding:6px 4px;text-align:center;font-size:12px;cursor:pointer;position:relative}
+.mod.id{width:110px;background:#fff7d6;cursor:default}
+.mod .lev{width:16px;height:26px;margin:4px auto;border-radius:3px;background:#273f73}
+.mod.off .lev{background:#9aa6bd;transform:translateY(8px);height:18px}
+.mod .val{font-weight:800;font-size:13px;min-height:18px}
+.mod.meas{outline:3px solid var(--blue)} .mod.good{outline:3px solid var(--ok)} .mod.wrong{outline:3px solid var(--bad)}
+.chain{display:flex;align-items:center;flex-wrap:wrap;gap:0;margin:10px 0}
+.pt{background:#fff;border:2px solid #9aa6bd;border-radius:10px;padding:8px;text-align:center;min-width:96px;cursor:pointer;font-size:12px}
+.pt .val{font-weight:800;font-size:15px;min-height:20px}
+.pt.v230{border-color:var(--ok)} .pt.v0{border-color:var(--bad)}
+.wire{width:34px;height:6px;background:#9aa6bd;cursor:pointer;position:relative;border-radius:3px}
+.wire:hover{background:var(--orange)} .wire.sel{background:var(--orange);height:10px}
+.wire.sel::after{content:"⚡";position:absolute;top:-22px;left:8px}
+select{font:inherit;padding:6px 8px;border-radius:8px;border:2px solid #c6cfe0;background:#fff}
+.form{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;max-width:560px}
+.form label{font-weight:700;color:var(--navy)}
+/* title */
+#title{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 30% 20%,#1d3f88,#06102a 70%);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+#title .card{max-width:720px;text-align:center}
+#title img{width:150px;background:#fff;border-radius:22px;padding:8px;box-shadow:0 0 50px #5474fc88;animation:glow 2.4s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 80px #ff7a1a99}}
+#title h1{font-size:34px;margin:14px 0 4px;letter-spacing:1px} #title h1 b{color:var(--orange)}
+#title .sub{color:var(--mut);margin-bottom:16px}
+#title .rules{text-align:left;background:#0d2252cc;border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:14px;margin:14px 0}
+#title .rules li{margin:4px 0}
+#title button{font-size:17px;padding:12px 22px;margin:4px}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#toast div{background:#0b1f45;border:1px solid var(--orange);padding:8px 14px;border-radius:10px;box-shadow:0 6px 20px #0008;animation:pop .25s}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:50;background:#fff;opacity:0;transition:opacity .4s}
+.stars{color:#f5b301;letter-spacing:2px}
+@media (max-width:820px){
+  html,body{overflow:auto}
+  #main{grid-template-columns:1fr;grid-template-rows:52vh auto}
+  #side{border-left:0;border-top:1px solid var(--line)}
+  #calls{max-height:none} #log{max-height:30vh}
+  #hud{font-size:13px} .chip{font-size:12px}
+  #hud .brand{display:none} #hud{gap:4px 6px;padding:6px}
+  #toast{top:auto;bottom:12px;font-size:13px;max-width:92vw} #toast div{padding:5px 10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span class="brand">⚡ JOE <b>Électricité</b></span>
+    <span class="chip" id="hDate">—</span>
+    <span class="chip" id="hTime">—</span>
+    <span class="chip slot" id="hSlot">—</span>
+    <span class="chip" id="hMoney">—</span>
+    <span class="chip" id="hRep">—</span>
+    <span class="chip" id="hEnergy">—</span>
+    <span class="chip" id="hHealth">—</span>
+  </div>
+  <div id="main">
+    <div id="mapwrap"><canvas id="map"></canvas></div>
+    <div id="side">
+      <h3>Actions</h3>
+      <div id="actions"></div>
+      <h3>📞 Appels clients <span id="nCalls"></span></h3>
+      <div id="calls"></div>
+      <h3>Journal</h3>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+<div id="modal"><div id="box"></div></div>
+<div id="toast"></div>
+<div id="flash"></div>
+
+<div id="title">
+  <div class="card">
+    <img src="data:image/png;base64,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" alt="Logo JOE Électricité">
+    <h1>DÉPANNEUR <b>SOLO</b></h1>
+    <div class="sub">Le jeu de JOE Électricité — dépannage, mise en sécurité, Dammarie-lès-Lys et 30 km autour</div>
+    <div class="rules">
+      <b>Du lundi 14 décembre 2026 au dimanche 3 janvier 2027, tu es seul aux commandes.</b>
+      <ul>
+        <li>📞 Les clients appellent : accepte, prends la route, le compteur tourne.</li>
+        <li>🦺 Sur place : EPI, <b>consignation NF C 18-510</b> dans le bon ordre, diagnostic au multimètre ou au mégohmmètre.</li>
+        <li>🔧 Répare avec le bon matériel <b>NF C 15-100</b> — s'il n'est pas dans le camion, direction le comptoir.</li>
+        <li>🧾 Facture juste : créneau à l'heure d'arrivée, forfait déplacement + 1<sup>re</sup> heure, demi-heure entamée due, <b>TVA 10 % ou 20 %</b>.</li>
+        <li>😴 Tu travailles seul : surveille ton énergie. La nuit et le dimanche paient plus… mais fatiguent.</li>
+        <li>🎯 Objectif : finir l'aventure avec de la trésorerie, une bonne note Google et <b>zéro accident</b>.</li>
+      </ul>
+    </div>
+    <button id="bNew">▶ Nouvelle partie</button>
+    <button id="bCont" class="sec" style="display:none">⏯ Continuer</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   DONNÉES MÉTIER — JOE Électricité
+   ===================================================================== */
+const TARIF = { // grille en vigueur depuis le 18/11/2026 (palier 65)
+  jour:{nom:"Journée", h:65}, soir:{nom:"Soirée", h:90}, dim:{nom:"Dimanche", h:115},
+  nuit:{nom:"Nuit", h:130}, dimnuit:{nom:"Dimanche nuit / férié", h:145}
+};
+const DEPL = {std:40, urg:50, neant:0};
+const KM_COST = 0.32;          // carburant + usure camion, €/km
+const MIN_PER_KM = 1.35;       // ~45 km/h de moyenne
+const START = new Date(2026, 11, 14); // lundi 14 décembre 2026
+const FERIES = ["2026-12-25", "2027-01-01"];
+const LAST_DAY = 21;           // dimanche 3 janvier 2027
+
+const ITEMS = {
+  disj10:{n:"Disjoncteur 10 A", a:8.90, v:14.00, ic:"🔌"},
+  disj16:{n:"Disjoncteur 16 A", a:8.90, v:14.00, ic:"🔌"},
+  disj20:{n:"Disjoncteur 20 A", a:9.40, v:15.00, ic:"🔌"},
+  disj32:{n:"Disjoncteur 32 A", a:11.20, v:18.00, ic:"🔌"},
+  diffA:{n:"Interrupteur diff. 40 A 30 mA type A", a:62.00, v:95.00, ic:"🛡️"},
+  cab15:{n:"Câble 3G1,5 mm² (10 m)", a:9.80, v:16.00, ic:"🧵"},
+  cab25:{n:"Câble 3G2,5 mm² (10 m)", a:15.60, v:24.00, ic:"🧵"},
+  cab6:{n:"Câble 3G6 mm² (10 m)", a:39.00, v:58.00, ic:"🧵"},
+  prise:{n:"Prise 2P+T 16 A", a:4.20, v:9.50, ic:"🔲"},
+  boite:{n:"Boîte de dérivation étanche IP55", a:5.10, v:11.00, ic:"📦"},
+  wago:{n:"Bornes de connexion (lot)", a:3.50, v:7.00, ic:"🧷"},
+  resist:{n:"Résistance chauffe-eau stéatite", a:38.00, v:62.00, ic:"♨️"},
+  terre:{n:"Kit piquet de terre + barrette", a:34.00, v:55.00, ic:"⏚"},
+  tableau:{n:"Tableau 2 rangées pré-équipé", a:145.00, v:220.00, ic:"🗄️"}
+};
+
+const TOWNS = [
+  {id:"dammarie", n:"Dammarie-lès-Lys", x:0, y:0, home:true},
+  {id:"melun", n:"Melun", x:3.4, y:-1.4},
+  {id:"lemee", n:"Le Mée-sur-Seine", x:0.8, y:-4.2},
+  {id:"vaux", n:"Vaux-le-Pénil", x:6.6, y:-0.4, shop:true},
+  {id:"rubelles", n:"Rubelles", x:5.6, y:-5.2},
+  {id:"livry", n:"Livry-sur-Seine", x:6.2, y:3.4},
+  {id:"chartrettes", n:"Chartrettes", x:7.8, y:7.2},
+  {id:"boisleroi", n:"Bois-le-Roi", x:5.4, y:10.4},
+  {id:"fontainebleau", n:"Fontainebleau", x:4.6, y:16.6},
+  {id:"boissise", n:"Boissise-le-Roi", x:-4.8, y:-2.8},
+  {id:"stfargeau", n:"St-Fargeau-Ponthierry", x:-8.2, y:-1.2},
+  {id:"pringy", n:"Pringy", x:-4.4, y:1.6},
+  {id:"villiers", n:"Villiers-en-Bière", x:-2.8, y:4.4},
+  {id:"chailly", n:"Chailly-en-Bière", x:-3.8, y:8.8},
+  {id:"barbizon", n:"Barbizon", x:-6.2, y:10.6},
+  {id:"savigny", n:"Savigny-le-Temple", x:-1.6, y:-10.2},
+  {id:"cesson", n:"Cesson", x:2.6, y:-10.0},
+  {id:"seineport", n:"Seine-Port", x:-6.4, y:-8.0}
+];
+const TOWN = Object.fromEntries(TOWNS.map(t => [t.id, t]));
+
+const NOMS = ["Mme Martin","M. Bernard","Mme Petit","M. Dubois","Mme Moreau","M. Laurent","Mme Garcia","M. Roux","Mme Fournier","M. Girard","Mme Bonnet","M. Lambert","Mme Fontaine","M. Rousseau","Mme Vincent","M. Muller","Mme Lefèvre","M. Faure","Mme André","M. Mercier","Mme Blanc","M. Guérin","Mme Boyer","M. Chevalier","Mme Robin","M. Clément","Mme Gauthier","M. Perrin"];
+const AVATARS = ["👵","👴","👩","👨","🧑","👩‍🦰","👨‍🦳","👩‍🦳","🧔","👱‍♀️"];
+const LOGEMENTS = [
+  {l:"Maison de 1978", tva:10, w:4},
+  {l:"Appartement, immeuble de 1965", tva:10, w:3},
+  {l:"Pavillon des années 90", tva:10, w:3},
+  {l:"Longère rénovée (bâtie en 1910)", tva:10, w:1},
+  {l:"Maison neuve livrée il y a 8 mois", tva:20, w:1},
+  {l:"Boulangerie — local commercial", tva:20, w:1},
+  {l:"Cabinet d'infirmières — local pro", tva:20, w:1}
+];
+
+/* ---- Scénarios de pannes ---- */
+const DIFF_CIRCUITS = ["Éclairage séjour","Prises séjour","Prises chambres","Éclairage étage","Lave-vaisselle","Four","Plaque de cuisson","Volets roulants","Prises cuisine","VMC","Salle de bain","Congélateur garage"];
+const DIFF_FAULTS = [
+  {c:"Chauffe-eau", cause:"Résistance du chauffe-eau percée : fuite à la masse.", mat:["resist"], dur:60},
+  {c:"Éclairage jardin", cause:"Boîte de dérivation enterrée pleine d'eau au pied de la haie.", mat:["boite","wago"], dur:45},
+  {c:"Prises extérieures", cause:"Prise de terrasse non étanche, remplie d'eau de pluie.", mat:["prise","boite"], dur:40},
+  {c:"Lave-linge", cause:"Défaut d'isolement dans le lave-linge lui-même : l'installation est saine, l'appareil est à faire réparer.", mat:[], dur:15},
+  {c:"Prises garage", cause:"Câble rongé par les rongeurs dans le garage, conducteurs à nu.", mat:["cab25","boite","wago"], dur:60}
+];
+const PANNE_SCEN = [
+  {q:"Plus rien ne marche sur les prises du bureau et de la chambre !", pts:["Aval disjoncteur 16 A","Boîte de dérivation couloir","Prise bureau 1","Prise bureau 2","Prise chambre 1","Prise chambre 2"]},
+  {q:"La moitié des prises du salon ne marchent plus depuis ce matin.", pts:["Aval disjoncteur 20 A","Prise entrée","Prise salon (TV)","Prise salon (canapé)","Prise salon (fenêtre)"]},
+  {q:"Les lumières de l'étage ne s'allument plus, ça a sauté puis plus rien.", pts:["Aval disjoncteur 10 A","Boîte de dérivation palier","Point lumineux chambre 1","Point lumineux chambre 2","Point lumineux SDB"]}
+];
+const PANNE_CAUSES_BOX = [
+  {cause:"Domino carbonisé dans la boîte : connexion desserrée qui a chauffé.", mat:["wago","boite"]},
+  {cause:"Fil de phase sorti de sa borne automatique dans la boîte.", mat:["wago"]}
+];
+const PANNE_CAUSES_PRISE = [
+  {cause:"Repiquage desserré à l'arrière de la prise : bornier noirci.", mat:["prise"]},
+  {cause:"Prise fondue à cause d'une multiprise surchargée (radiateur d'appoint).", mat:["prise"]}
+];
+const CIRCUITS_NEW = [
+  {q:"Installer une plaque à induction de 7,2 kW", ok:[["6","32"]], mat:["cab6","disj32"], dur:150, expl:"Plaque de cuisson monophasée : 6 mm² protégée par un disjoncteur 32 A, circuit spécialisé."},
+  {q:"Ajouter un circuit dédié pour le lave-linge", ok:[["2.5","20"]], mat:["cab25","disj20"], dur:120, expl:"Lave-linge : circuit spécialisé en 2,5 mm² protégé 20 A."},
+  {q:"Tirer une ligne pour le four encastrable", ok:[["2.5","20"]], mat:["cab25","disj20"], dur:120, expl:"Four : circuit spécialisé 2,5 mm² / 20 A."},
+  {q:"Créer un circuit de 5 prises dans la chambre d'ami", ok:[["1.5","16"],["2.5","20"]], mat:["cab15","disj16","prise","prise"], dur:150, expl:"Prises 16 A : 1,5 mm² / 16 A (8 socles max) ou 2,5 mm² / 20 A (12 socles max)."},
+  {q:"Alimenter un radiateur de 2 000 W dans le bureau", ok:[["1.5","16"],["1.5","10"]], mat:["cab15","disj16"], dur:90, expl:"Radiateur 2 000 W : 1,5 mm² avec 10 A (≤ 2 250 W) ou 16 A (≤ 3 500 W)."},
+  {q:"Créer le circuit éclairage de la véranda", ok:[["1.5","16"],["1.5","10"]], mat:["cab15","disj16"], dur:90, expl:"Éclairage : 1,5 mm² protégé 10 ou 16 A (8 points lumineux max)."}
+];
+const SECU_OBS = [
+  {t:"Tableau à fusibles porcelaine, aucun dispositif différentiel 30 mA", nc:true, mat:["tableau","diffA"], dur:120},
+  {t:"Prise de terre mesurée à 1 400 Ω (piquet corrodé)", nc:true, mat:["terre"], dur:60},
+  {t:"Disjoncteur 32 A en tête d'un circuit de prises en 1,5 mm²", nc:true, mat:["disj16"], dur:20},
+  {t:"Boîte de dérivation sans couvercle, conducteurs dénudés accessibles", nc:true, mat:["boite","wago"], dur:25},
+  {t:"Prise de courant dans le volume 1 de la douche", nc:true, mat:["boite"], dur:30},
+  {t:"Douilles laiton et fils sous gaine tissu d'origine dans le grenier", nc:true, mat:["cab15","wago"], dur:45},
+  {t:"Disjoncteur 16 A sur le circuit éclairage en 1,5 mm²", nc:false},
+  {t:"Disjoncteur de branchement (AGCP) accessible dans l'entrée", nc:false},
+  {t:"Circuit de plaque de cuisson en 6 mm² protégé 32 A", nc:false},
+  {t:"Prise de terre mesurée à 42 Ω, barrette de coupure présente", nc:false},
+  {t:"Interrupteurs en saillie dans le garage, bien fixés", nc:false},
+  {t:"Prises du séjour toutes munies d'éclips (obturateurs)", nc:false}
+];
+const EPI = [
+  {id:"gants", n:"Gants isolants classe 0", s:"Isolants 1 000 V", need:true, ic:"🧤"},
+  {id:"ecran", n:"Écran facial anti-UV", s:"Protection contre l'arc", need:true, ic:"🥽"},
+  {id:"vat", n:"VAT (NF EN 61243-3)", s:"Vérificateur d'absence de tension", need:true, ic:"📟"},
+  {id:"cadenas", n:"Cadenas + pancarte", s:"Pour la condamnation", need:true, ic:"🔒"},
+  {id:"outils", n:"Outils isolés 1 000 V", s:"Tournevis, pince… VDE", need:true, ic:"🪛"},
+  {id:"cuir", n:"Gants de manutention cuir", s:"Pour porter des tourets", need:false, ic:"🧤"},
+  {id:"testeur", n:"Tournevis testeur néon", s:"« Ça s'allume, c'est qu'il y a du jus »", need:false, ic:"🪛"},
+  {id:"bague", n:"Garder alliance et montre", s:"Pas le temps de les enlever", need:false, ic:"💍"}
+];
+const CONSIGN = [
+  {k:1, n:"Séparer", s:"Pré-identifier l'ouvrage et l'isoler de toute source (ouvrir le disjoncteur)."},
+  {k:2, n:"Condamner", s:"Bloquer l'organe de séparation en position ouverte + pancarte."},
+  {k:3, n:"Identifier", s:"S'assurer sur place que c'est bien l'ouvrage sur lequel on va travailler."},
+  {k:4, n:"Vérifier l'absence de tension", s:"VAT testé sur source connue, puis entre tous les conducteurs."},
+  {k:5, n:"Mettre à la terre et en court-circuit", s:"MALT-CC si risque de réalimentation ou de tension induite."}
+];
+
+const UPGRADES = [
+  {id:"megger", n:"Mégohmmètre numérique pro", p:420, d:"Mesure d'isolement en 2 min au lieu de 6."},
+  {id:"pince", n:"Multimètre + pince ampèremétrique pro", p:260, d:"Mesure de tension en 1 min au lieu de 3."},
+  {id:"fiche", n:"Fiches de premier appel imprimées", p:30, d:"Au téléphone tu notes le logement et le matériel probable : affiché sur chaque appel."},
+  {id:"google", n:"Fiche Google + photos de chantier", p:180, d:"+40 % d'appels entrants."},
+  {id:"rangement", n:"Aménagement du camion", p:350, d:"Gagne 10 min de préparation par intervention."},
+  {id:"thermos", n:"Thermos de café XXL", p:25, d:"+10 d'énergie à chaque début d'intervention."}
+];
+
+/* =====================================================================
+   OUTILS
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ri = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wpick = a => { const t = a.reduce((s, x) => s + x.w, 0); let r = Math.random() * t; for (const x of a) { if ((r -= x.w) < 0) return x; } return a[0]; };
+const eur = v => v.toLocaleString("fr-FR", {minimumFractionDigits:2, maximumFractionDigits:2}) + " €";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hhmm = m => { m = Math.floor(((m % 1440) + 1440) % 1440); return String(Math.floor(m / 60)).padStart(2, "0") + "h" + String(m % 60).padStart(2, "0"); };
+const dur = m => m >= 60 ? Math.floor(m / 60) + " h " + String(Math.round(m % 60)).padStart(2, "0") : Math.round(m) + " min";
+function dateOf(day){ const d = new Date(START); d.setDate(d.getDate() + day - 1); return d; }
+function iso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function dayLabel(day){ return dateOf(day).toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"}); }
+function isSunOrFerie(day){ const d = dateOf(day); return d.getDay() === 0 || FERIES.includes(iso(d)); }
+function slotAt(day, min){
+  const m = ((min % 1440) + 1440) % 1440, so = isSunOrFerie(day);
+  if (m < 480 || m >= 1320) return so ? "dimnuit" : "nuit";
+  if (so) return "dim";
+  return m >= 1080 ? "soir" : "jour";
+}
+function dist(a, b){ const A = TOWN[a], B = TOWN[b]; return Math.hypot(A.x - B.x, A.y - B.y) * 1.3 + 1.2; }
+
+/* ---- Son (WebAudio, aucun fichier) ---- */
+let AC = null;
+function beep(f, t, type = "sine", vol = .08, when = 0){
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    o.connect(g); g.connect(AC.destination);
+    const s = AC.currentTime + when; o.start(s);
+    g.gain.exponentialRampToValueAtTime(.0001, s + t); o.stop(s + t + .02);
+  } catch (e) {}
+}
+const SFX = {
+  ring(){ for (let i = 0; i < 3; i++){ beep(880, .12, "square", .05, i * .28); beep(660, .12, "square", .05, i * .28 + .13); } },
+  ok(){ beep(660, .1, "triangle", .1); beep(990, .18, "triangle", .1, .1); },
+  bad(){ beep(180, .3, "sawtooth", .08); },
+  cash(){ beep(1320, .08, "square", .05); beep(1760, .25, "square", .05, .08); },
+  zap(){ for (let i = 0; i < 12; i++) beep(rnd(80, 2000), .05, "sawtooth", .12, i * .03); },
+  click(){ beep(520, .04, "triangle", .05); }
+};
+
+/* =====================================================================
+   ÉTAT
+   ===================================================================== */
+let S = null;
+function newState(){
+  return {
+    day:1, min:7 * 60 + 30, money:1800, rep:4.6, reviews:[5,5,4,5,4], energy:100, health:100,
+    stock:{disj10:2, disj16:4, disj20:3, disj32:1, diffA:1, cab15:2, cab25:2, cab6:0, prise:5, boite:3, wago:6, resist:0, terre:0, tableau:0},
+    at:"dammarie", van:{x:0, y:0}, drive:null, calls:[], log:[], upg:{}, unpaid:[], tvaRisk:[],
+    caHT:0, achats:0, km:0, inter:0, accidents:0, perfectConsign:0, nextCallId:1, speed:1, sleeping:false,
+    weekCA:0, notices:[], over:false
+  };
+}
+function notice(title, html){ S.notices.push([title, html]); }
+function save(){ try { localStorage.setItem("joe-jeu-save", JSON.stringify(S)); } catch (e) {} }
+function load(){ try { const s = localStorage.getItem("joe-jeu-save"); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+function log(html){ S.log.unshift(`<b>${dayLabel(S.day).split(" ").slice(0, 2).join(" ")} ${hhmm(S.min)}</b> — ${html}`); S.log = S.log.slice(0, 80); renderLog(); }
+function toast(t){ const d = document.createElement("div"); d.innerHTML = t; const T = $("#toast"); if (T.children.length > 2) T.firstChild.remove(); T.appendChild(d); setTimeout(() => d.remove(), 3200); }
+function flash(color = "#fff"){ const f = $("#flash"); f.style.background = color; f.style.opacity = .85; setTimeout(() => f.style.opacity = 0, 120); }
+
+/* =====================================================================
+   TEMPS
+   ===================================================================== */
+function advance(minutes){
+  let left = minutes;
+  while (left > 0){
+    const step = Math.min(left, 5);
+    S.min += step; left -= step;
+    const night = (S.min % 1440) >= 1320 || (S.min % 1440) < 360;
+    if (!S.sleeping) S.energy = clamp(S.energy - step * (night ? 0.07 : 0.035), 0, 100);
+    if (S.energy <= 0) S.health = clamp(S.health - step * 0.05, 0, 100);
+    if (S.min >= 1440){ S.min -= 1440; newDay(); if (S.over) return; }
+    expireCalls();
+    maybeCall(step);
+  }
+}
+function newDay(){
+  S.day++;
+  if (S.day > LAST_DAY){ endGame("fin"); return; }
+  const d = dateOf(S.day);
+  log(`📅 Nouveau jour : <b>${dayLabel(S.day)}</b>${FERIES.includes(iso(d)) ? " (jour férié 🎉)" : ""}`);
+  if (d.getDay() === 1) weeklyCharges();
+  // encaissements différés
+  S.unpaid.forEach(u => u.days--);
+  const due = S.unpaid.filter(u => u.days <= 0);
+  S.unpaid = S.unpaid.filter(u => u.days > 0);
+  due.forEach(u => {
+    if (Math.random() < (u.relance ? .95 : .7)){ S.money += u.amt; log(`💶 Virement reçu de ${u.who} : <b>${eur(u.amt)}</b>`); SFX.cash(); }
+    else { u.days = 3; u.relance = true; S.unpaid.push(u); log(`⏳ ${u.who} n'a pas payé ${eur(u.amt)}. Relance envoyée (fiche « relance impayé »).`); }
+  });
+  // risque fiscal TVA
+  S.tvaRisk = S.tvaRisk.filter(r => {
+    if (Math.random() < .12){ S.money -= r.amt; log(`🧾 Contrôle : TVA à 10 % appliquée à tort chez ${r.who}. Rappel de <b>${eur(r.amt)}</b>.`); SFX.bad(); return false; }
+    return true;
+  });
+  save();
+}
+function weeklyCharges(){
+  const prov = Math.round(S.weekCA * 0.25 * 100) / 100 || 0;
+  const fixe = 145.00; // assurance décennale/RC, téléphone, logiciel, compta (valeurs de jeu)
+  S.money -= prov + fixe;
+  notice(`🗓️ Bilan de la semaine`, `
+    <p>Lundi matin : on fait les comptes avant de reprendre la route.</p>
+    <table class="f"><tr><th>Poste</th><th class="p">Montant</th></tr>
+    <tr><td>CA HT encaissé ou facturé cette semaine</td><td class="p">${eur(S.weekCA || 0)}</td></tr>
+    <tr><td>Provision charges sociales & impôts (≈ 25 % du CA HT)</td><td class="p">− ${eur(prov)}</td></tr>
+    <tr><td>Frais fixes : assurance décennale & RC pro, téléphone, logiciel de devis, comptable</td><td class="p">− ${eur(fixe)}</td></tr>
+    <tr class="tot"><td>Trésorerie disponible</td><td class="p">${eur(S.money)}</td></tr></table>
+    <p class="info">Montants de jeu, à titre indicatif : ce ne sont pas tes vrais chiffres.</p>
+    <div class="foot"><button onclick="closeModal()">C'est reparti</button></div>`);
+  S.weekCA = 0;
+  if (S.money < -1500) endGame("faillite");
+}
+
+/* =====================================================================
+   APPELS
+   ===================================================================== */
+function callRate(){
+  const m = S.min % 1440, so = isSunOrFerie(S.day);
+  let r;
+  if (m >= 480 && m < 1080) r = 1 / 90;
+  else if (m >= 1080 && m < 1320) r = 1 / 140;
+  else if (m >= 360 && m < 480) r = 1 / 200;
+  else r = 1 / 420;
+  if (so) r *= .55;
+  r *= 0.6 + (S.rep - 3) * 0.35;
+  if (S.upg.google) r *= 1.4;
+  return Math.max(r, 1 / 900);
+}
+function maybeCall(step){
+  if (S.sleeping) return;
+  if (S.calls.filter(c => !c.retour).length >= 4) return;
+  if (Math.random() < callRate() * step) newCall();
+}
+function newCall(forceUrg){
+  const types = ["diff","diff","panne","panne","circuit","secu"];
+  const m = S.min % 1440, night = m < 480 || m >= 1320;
+  let type = pick(types);
+  if (night && (type === "circuit" || type === "secu")) type = pick(["diff","panne"]);
+  const urg = forceUrg || night || type !== "circuit" && type !== "secu" && Math.random() < .45;
+  const towns = TOWNS.filter(t => t.id !== "vaux" || Math.random() < .5);
+  const town = pick(towns);
+  const lg = wpick(LOGEMENTS);
+  const c = {
+    id:S.nextCallId++, type, urg, town:town.id, who:pick(NOMS), av:pick(AVATARS), lg, t0:S.min + (S.day * 1440),
+    ttl:urg ? ri(70, 120) : ri(180, 360), retour:false
+  };
+  c.scen = buildScenario(c);
+  c.title = c.scen.title;
+  S.calls.push(c);
+  SFX.ring();
+  toast(`📞 Appel : ${c.who} — ${TOWN[c.town].n}`);
+  log(`📞 ${c.who} (${TOWN[c.town].n}) : « ${c.scen.phone} »`);
+  renderCalls();
+  return c;
+}
+function expireCalls(){
+  const now = S.day * 1440 + S.min;
+  const gone = S.calls.filter(c => !c.retour && !c.accepted && now - c.t0 > c.ttl);
+  if (!gone.length) return;
+  gone.forEach(c => log(`😤 ${c.who} a appelé un autre électricien (attente trop longue).`));
+  S.calls = S.calls.filter(c => !gone.includes(c));
+  renderCalls();
+}
+function buildScenario(c){
+  if (c.type === "diff"){
+    const fault = pick(DIFF_FAULTS);
+    const others = shuffle(DIFF_CIRCUITS).slice(0, ri(4, 6));
+    const circuits = shuffle([fault.c, ...others]);
+    const decoy = pick(others);
+    const values = circuits.map(n => n === fault.c ? +(rnd(0.02, 0.35)).toFixed(2) : n === decoy ? +(rnd(0.6, 1.4)).toFixed(1) : ri(150, 999));
+    return {title:"Le différentiel saute", phone:pick(["Le différentiel saute dès que je le remonte !","Ça disjoncte toutes les nuits, je n'ai plus d'eau chaude.","Le différentiel tombe quand il pleut."]), circuits, values, fault, faultIdx:circuits.indexOf(fault.c), mat:fault.mat, durRep:fault.dur};
+  }
+  if (c.type === "panne"){
+    const sc = pick(PANNE_SCEN);
+    const n = sc.pts.length;
+    const breakIdx = ri(1, n - 1); // premier point à 0 V
+    const a = sc.pts[breakIdx - 1], b = sc.pts[breakIdx];
+    const cause = /Boîte/.test(a + b) ? pick(PANNE_CAUSES_BOX) : /^Prise/.test(a) ? pick(PANNE_CAUSES_PRISE) : pick(PANNE_CAUSES_BOX);
+    return {title:"Circuit en panne", phone:sc.q, pts:sc.pts, breakIdx, cause:cause.cause, mat:cause.mat, durRep:35};
+  }
+  if (c.type === "circuit"){
+    const cc = pick(CIRCUITS_NEW);
+    return {title:"Création de circuit", phone:cc.q + ", vous pouvez passer ?", cc, mat:cc.mat, durRep:cc.dur};
+  }
+  const obs = shuffle([...shuffle(SECU_OBS.filter(o => o.nc)).slice(0, ri(2, 4)), ...shuffle(SECU_OBS.filter(o => !o.nc)).slice(0, ri(2, 3))]);
+  return {title:"Mise en sécurité", phone:pick(["On vient d'acheter, le diagnostic électrique est catastrophique.","Ma fille loue la maison, je veux que l'électricité soit sûre.","Il y a encore des fusibles à l'ancienne, ça m'inquiète."]), obs, durRep:0, mat:[]};
+}
+
+/* =====================================================================
+   CARTE (canvas)
+   ===================================================================== */
+const cv = $("#map"), ctx = cv.getContext("2d");
+let VW = 0, VH = 0, SC = 1, OX = 0, OY = 0;
+const ROADS = (() => {
+  const set = new Set(), r = [];
+  TOWNS.forEach(a => {
+    TOWNS.filter(b => b !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 3)
+      .forEach(b => { const k = [a.id, b.id].sort().join("|"); if (!set.has(k)){ set.add(k); r.push([a, b]); } });
+  });
+  return r;
+})();
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  VW = r.width; VH = r.height;
+  const xs = TOWNS.map(t => t.x), ys = TOWNS.map(t => t.y);
+  const minx = Math.min(...xs) - 2.5, maxx = Math.max(...xs) + 2.5, miny = Math.min(...ys) - 1.8, maxy = Math.max(...ys) + 1.8;
+  SC = Math.min(VW / (maxx - minx), VH / (maxy - miny));
+  OX = (VW - (maxx - minx) * SC) / 2 - minx * SC; OY = (VH - (maxy - miny) * SC) / 2 - miny * SC;
+}
+const P = (x, y) => [OX + x * SC, OY + y * SC];
+function nightAlpha(){
+  const m = S ? S.min % 1440 : 720;
+  if (m >= 480 && m < 1020) return 0;
+  if (m >= 1020 && m < 1140) return (m - 1020) / 120 * .55;
+  if (m >= 1140 || m < 360) return .55;
+  return .55 * (1 - (m - 360) / 120);
+}
+function drawMap(t){
+  ctx.clearRect(0, 0, VW, VH);
+  ctx.fillStyle = "#1a3a2c"; ctx.fillRect(0, 0, VW, VH);
+  // forêt de Fontainebleau
+  ctx.fillStyle = "#14532d";
+  ctx.beginPath(); let [fx, fy] = P(-9, 6.5); ctx.moveTo(fx, fy);
+  [[-2, 5.5], [3, 8.5], [9, 12], [9, 19], [-9, 19]].forEach(p => { const [a, b] = P(...p); ctx.lineTo(a, b); });
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#1f6b3a";
+  for (let i = 0; i < 70; i++){ const x = -8 + (i * 37 % 160) / 10, y = 7 + (i * 53 % 110) / 10; if (y < 5.5 + (x + 9) * .3) continue; const [a, b] = P(x, y); ctx.beginPath(); ctx.arc(a, b, SC * .28, 0, 7); ctx.fill(); }
+  // Seine
+  ctx.strokeStyle = "#3b82c4"; ctx.lineWidth = Math.max(4, SC * .45); ctx.lineCap = "round";
+  ctx.beginPath(); [[11, 6], [8.6, 4.6], [6.2, 1.6], [4.6, -0.6], [2.2, -2.4], [-0.6, -2.2], [-3.2, -4.6], [-5.2, -6.2], [-8, -9], [-10.5, -12]].forEach((p, i) => { const [a, b] = P(...p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
+  ctx.fillStyle = "#9cc7ef"; ctx.font = `italic ${Math.max(10, SC * .5)}px system-ui`; { const [a, b] = P(7.6, 2.4); ctx.fillText("la Seine", a, b); }
+  { const [a, b] = P(-7.5, 16.5); ctx.fillStyle = "#4ade8077"; ctx.fillText("Forêt de Fontainebleau", a, b); }
+  // routes
+  ctx.strokeStyle = "#5b6b84"; ctx.lineWidth = Math.max(2, SC * .14);
+  ROADS.forEach(([a, b]) => { const [x1, y1] = P(a.x, a.y), [x2, y2] = P(b.x, b.y); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
+  // trajet
+  if (S && S.drive){
+    const [x1, y1] = P(S.drive.fx, S.drive.fy), [x2, y2] = P(S.drive.tx, S.drive.ty);
+    ctx.setLineDash([8, 6]); ctx.strokeStyle = "#FF7A1A"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // villes
+  TOWNS.forEach(tw => {
+    const [x, y] = P(tw.x, tw.y);
+    const calls = S ? S.calls.filter(c => c.town === tw.id) : [];
+    if (calls.length){
+      const urg = calls.some(c => c.urg), pulse = (Math.sin(t / 200) + 1) / 2;
+      ctx.fillStyle = urg ? `rgba(229,72,77,${.25 + pulse * .35})` : `rgba(255,122,26,${.2 + pulse * .3})`;
+      ctx.beginPath(); ctx.arc(x, y, SC * (.7 + pulse * .45), 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = tw.home ? "#5474FC" : tw.shop ? "#FF7A1A" : "#dfe7f7";
+    ctx.beginPath(); ctx.arc(x, y, tw.home || tw.shop ? SC * .42 : SC * .26, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#0D2A5E"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = `${tw.home ? "bold " : ""}${Math.max(10, Math.min(14, SC * .5))}px system-ui`;
+    ctx.textAlign = "center";
+    ctx.fillText((tw.home ? "🏠 " : tw.shop ? "🏬 " : "") + tw.n, x, y - SC * .55);
+    if (calls.length){ ctx.font = `${Math.max(12, SC * .6)}px system-ui`; ctx.fillText(calls.some(c => c.urg) ? "🚨" : "📞", x + SC * .7, y + SC * .3); }
+  });
+  ctx.textAlign = "left";
+  // camion
+  if (S){
+    const [x, y] = P(S.van.x, S.van.y), s = Math.max(14, SC * .7);
+    const bob = S.drive ? Math.sin(t / 60) * 1.2 : 0;
+    ctx.save(); ctx.translate(x, y - s * .9 + bob);
+    if (S.drive && S.drive.tx < S.drive.fx) ctx.scale(-1, 1);
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#0D2A5E"; ctx.lineWidth = 2;
+    rr(-s, -s * .45, s * 1.45, s * .9, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#5474FC"; rr(s * .45, -s * .3, s * .55, s * .75, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#bfe0ff"; ctx.fillRect(s * .6, -s * .2, s * .3, s * .25);
+    ctx.fillStyle = "#FF7A1A"; ctx.fillRect(-s * .9, -s * .05, s * 1.2, s * .14);
+    ctx.fillStyle = "#0D2A5E"; ctx.font = `bold ${s * .32}px system-ui`; ctx.fillText("JOE ⚡", -s * .9, -s * .14);
+    ctx.fillStyle = "#222"; [-s * .55, s * .6].forEach(wx => { ctx.beginPath(); ctx.arc(wx, s * .47, s * .2, 0, 7); ctx.fill(); });
+    ctx.restore();
+  }
+  // nuit
+  const na = nightAlpha();
+  if (na > 0){ ctx.fillStyle = `rgba(5,10,40,${na})`; ctx.fillRect(0, 0, VW, VH); }
+  if (S && S.sleeping){ ctx.fillStyle = "#fff"; ctx.font = "bold 26px system-ui"; ctx.textAlign = "center"; ctx.fillText("💤 Julien dort…", VW / 2, VH / 2); ctx.textAlign = "left"; }
+}
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+cv.addEventListener("click", e => {
+  if (!S || S.drive || modalOpen()) return;
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  for (const tw of TOWNS){
+    const [x, y] = P(tw.x, tw.y);
+    if (Math.hypot(mx - x, my - y) < Math.max(18, SC * .8)){
+      const c = S.calls.find(c => c.town === tw.id);
+      if (c) acceptCall(c.id); else if (tw.shop) goTo("vaux", "shop"); else if (tw.home) goTo("dammarie", "home");
+      return;
+    }
+  }
+});
+
+/* =====================================================================
+   DÉPLACEMENTS
+   ===================================================================== */
+function goTo(townId, purpose, callId){
+  if (S.drive) return;
+  if (S.at === townId){ arrive(townId, purpose, callId); return; }
+  const A = TOWN[S.at], B = TOWN[townId], km = dist(S.at, townId);
+  S.drive = {fx:A.x, fy:A.y, tx:B.x, ty:B.y, to:townId, km, minutes:km * MIN_PER_KM, done:0, purpose, callId};
+  S.at = null;
+  log(`🚐 En route vers ${B.n} (${km.toFixed(1).replace(".", ",")} km, ~${Math.round(km * MIN_PER_KM)} min)`);
+  renderActions();
+}
+function tickDrive(realDt){
+  const d = S.drive; if (!d) return;
+  const gm = Math.min(d.minutes - d.done, realDt * 0.007 * S.speed);
+  d.done += gm; advance(gm); if (S.over || !S.drive) return;
+  const k = d.done / d.minutes;
+  S.van.x = d.fx + (d.tx - d.fx) * k; S.van.y = d.fy + (d.ty - d.fy) * k;
+  if (k >= 0.999){
+    S.km += d.km; const cost = d.km * KM_COST; S.money -= cost; S.achats += cost;
+    S.at = d.to; S.van = {x:TOWN[d.to].x, y:TOWN[d.to].y}; S.drive = null;
+    arrive(d.to, d.purpose, d.callId);
+  }
+}
+function arrive(townId, purpose, callId){
+  renderActions();
+  if (purpose === "shop") openShop();
+  else if (purpose === "home") { log("🏠 Retour au siège, à Dammarie-lès-Lys."); }
+  else if (purpose === "call"){
+    const c = S.calls.find(x => x.id === callId);
+    if (c) startJob(c); else log("Le client a annulé entre-temps…");
+  }
+}
+function acceptCall(id){
+  const c = S.calls.find(x => x.id === id); if (!c || S.drive || modalOpen()) return;
+  SFX.click(); c.accepted = true;
+  goTo(c.town, "call", id);
+}
+function refuseCall(id){
+  const c = S.calls.find(x => x.id === id); if (!c) return;
+  S.calls = S.calls.filter(x => x !== c);
+  log(`🙅 Appel de ${c.who} décliné${c.retour ? " — retour annulé, le client est furieux (−1 ★)." : " poliment."}`);
+  if (c.retour) addReview(1, c.who);
+  renderCalls();
+}
+
+/* =====================================================================
+   INTERVENTION
+   ===================================================================== */
+let J = null; // job en cours
+function startJob(c){
+  const now = S.day * 1440 + S.min;
+  J = {c, sc:c.scen, arriveDay:S.day, arriveMin:S.min, slot:slotAt(S.day, S.min), wait:now - c.t0, t:0, errors:[], risk:0,
+       epi:new Set(), order:[], used:[], step:0, notes:[], wasRetour:!!c.retour, wasUrg:!!c.urg};
+  J.steps = c.type === "diff" ? ["Accueil","EPI","Consignation","Diagnostic","Réparation","Facture"]
+          : c.type === "panne" ? ["Accueil","EPI","Diagnostic","Consignation","Réparation","Facture"]
+          : c.type === "circuit" ? ["Accueil","EPI","Choix technique","Consignation","Réparation","Facture"]
+          : ["Accueil","EPI","Visite","Consignation","Réparation","Facture"];
+  if (c.retour){ J.steps = ["Accueil","EPI","Consignation","Réparation","Facture"]; }
+  if (S.upg.thermos) S.energy = clamp(S.energy + 10, 0, 100);
+  S.inter++;
+  stepAccueil();
+}
+function spend(m){ J.t += m; advance(m); renderHUD(); }
+function stepsBar(){ const cur = J.steps[J.step]; return `<div class="steps">${J.steps.map((s, i) => `<span class="${i < J.step ? "done" : i === J.step ? "on" : ""}">${i + 1}. ${s}</span>`).join("")}</div>`; }
+function jobHead(){ return `${J.c.urg ? "🚨 " : ""}${J.sc.title} — ${J.c.who}, ${TOWN[J.c.town].n}`; }
+function jobModal(body){ showModal(jobHead(), `⏱ sur place : ${dur(J.t)} · ${hhmm(S.min)}`, stepsBar() + body); }
+function nextStep(){
+  J.step++;
+  const s = J.steps[J.step];
+  ({EPI:stepEPI, Consignation:stepConsign, Diagnostic:J.c.type === "diff" ? stepDiagDiff : stepDiagPanne,
+    "Choix technique":stepCircuit, Visite:stepSecu, "Réparation":stepRepair, Facture:stepFacture})[s]();
+}
+
+function stepAccueil(){
+  const c = J.c, slot = TARIF[J.slot];
+  let pre = "";
+  if (J.wait > (c.urg ? 75 : 200)) pre = `<p class="alert">« Vous en avez mis du temps… » (attente : ${dur(J.wait)})</p>`;
+  jobModal(`
+    <div class="client"><div class="av">${c.av}</div><div>
+      <b>${c.who}</b> — ${c.lg.l}<br><span class="q">« ${c.retour ? "Ah, vous revenez avec la pièce, merci !" : c.scen.phone} »</span></div></div>
+    ${pre}
+    <div class="info">🕐 Arrivée à <b>${hhmm(J.arriveMin)}</b> : créneau <b>${slot.nom}</b> (${eur(slot.h)} HT/h). C'est l'heure d'arrivée sur place qui fixe le créneau.</div>
+    ${c.type === "secu" && !c.retour ? `<p>Mission : faire le tour de l'installation, repérer les <b>points non conformes</b> et les mettre en sécurité.</p>` : ""}
+    ${c.type === "circuit" && !c.retour ? `<p>Demande : <b>${J.sc.cc.q}</b>.</p>` : ""}
+    <div class="foot"><button onclick="nextStep()">Sortir les outils du camion ▶</button></div>`);
+  spend(S.upg.rangement ? 3 : 10);
+}
+
+function stepEPI(){
+  const opts = shuffle(EPI);
+  jobModal(`
+    <p><b>Avant de toucher quoi que ce soit :</b> sélectionne ton équipement. Tu travailles seul, personne ne te rattrapera.</p>
+    <div class="grid" id="epiG">${opts.map(e => `<div class="opt" data-id="${e.id}"><div class="ic">${e.ic}</div><b>${e.n}</b><small>${e.s}</small></div>`).join("")}</div>
+    <div class="foot"><button onclick="validEPI()">Valider l'équipement ▶</button></div>`);
+  document.querySelectorAll("#epiG .opt").forEach(o => o.onclick = () => { SFX.click(); o.classList.toggle("sel"); J.epi.has(o.dataset.id) ? J.epi.delete(o.dataset.id) : J.epi.add(o.dataset.id); });
+}
+function validEPI(){
+  const missing = EPI.filter(e => e.need && !J.epi.has(e.id)), bad = EPI.filter(e => !e.need && J.epi.has(e.id));
+  J.risk += missing.length * .07 + bad.length * .06;
+  document.querySelectorAll("#epiG .opt").forEach(o => { const e = EPI.find(x => x.id === o.dataset.id); if (e.need) o.classList.add("good"); else if (J.epi.has(e.id)) o.classList.add("wrong"); });
+  let fb;
+  if (!missing.length && !bad.length) fb = `<div class="fb-ok">✅ Équipement parfait. EPI adaptés au domaine BT.</div>`;
+  else fb = `<div class="fb-bad">⚠️ ${missing.length ? "Il manque : " + missing.map(e => e.n).join(", ") + ". " : ""}${bad.length ? "À éviter : " + bad.map(e => e.n).join(", ") + " (tournevis testeur non fiable, bijoux conducteurs, gants cuir non isolants)." : ""}<br>Le risque d'accident augmente.</div>`;
+  if (missing.length || bad.length) { J.errors.push("EPI"); SFX.bad(); } else SFX.ok();
+  $("#box .foot").outerHTML = fb + `<div class="foot"><button onclick="nextStep()">Continuer ▶</button></div>`;
+  spend(2);
+}
+
+function stepConsign(){
+  J.order = [];
+  const cards = shuffle(CONSIGN);
+  jobModal(`
+    <p><b>Consignation (NF C 18-510).</b> Clique les étapes <b>dans l'ordre</b> pour mettre l'ouvrage hors tension en sécurité.</p>
+    <div class="grid" id="cG">${cards.map(e => `<div class="opt" data-k="${e.k}"><b>${e.n}</b><small>${e.s}</small></div>`).join("")}</div>
+    <div class="foot">
+      <button class="bad" onclick="skipConsign()" title="Gagne 15 min… à tes risques et périls">⚡ Bosser sous tension (plus rapide)</button>
+      <button class="sec" onclick="stepConsign()">↺ Recommencer</button>
+      <button id="bCons" onclick="validConsign()" disabled>Valider ▶</button></div>`);
+  document.querySelectorAll("#cG .opt").forEach(o => o.onclick = () => {
+    if (o.classList.contains("sel")) return;
+    SFX.click(); J.order.push(+o.dataset.k); o.classList.add("sel");
+    o.insertAdjacentHTML("beforeend", `<span class="num">${J.order.length}</span>`);
+    $("#bCons").disabled = J.order.length < CONSIGN.length;
+  });
+}
+function validConsign(){
+  let wrong = 0; J.order.forEach((k, i) => { if (k !== i + 1) wrong++; });
+  document.querySelectorAll("#cG .opt").forEach(o => { const k = +o.dataset.k, pos = J.order.indexOf(k); o.classList.add(pos === k - 1 ? "good" : "wrong"); });
+  let fb;
+  if (!wrong){ fb = `<div class="fb-ok">✅ Consignation exemplaire : séparer, condamner, identifier, VAT, MALT-CC.${J.epi.has("vat") ? "" : " … mais sans VAT dans ta caisse, comment as-tu vérifié l'absence de tension ?"}</div>`; S.perfectConsign++; SFX.ok(); if (!J.epi.has("vat")) J.risk += .15; }
+  else { J.risk += .05 + wrong * .04; J.errors.push("Consignation"); SFX.bad();
+    fb = `<div class="fb-bad">❌ Ordre incorrect. Le bon ordre : <b>1. Séparer → 2. Condamner → 3. Identifier → 4. VAT → 5. MALT-CC</b>. On ne vérifie l'absence de tension qu'une fois l'ouvrage séparé, condamné et identifié.</div>`; }
+  $("#box .foot").outerHTML = fb + `<div class="foot"><button onclick="afterConsign()">Continuer ▶</button></div>`;
+  spend(8);
+}
+function skipConsign(){
+  J.risk += .38; J.errors.push("Sous tension"); spend(1);
+  $("#box .foot").outerHTML = `<div class="fb-bad">😬 Tu décides de travailler sans consigner. En dépannage BT ce n'est admis qu'avec une habilitation et une procédure de travaux sous tension… Ça passe ou ça casse.</div><div class="foot"><button onclick="afterConsign()">Continuer ▶</button></div>`;
+}
+function afterConsign(){
+  if (accidentCheck()) return;
+  nextStep();
+}
+function accidentCheck(){
+  let r = J.risk + (S.energy < 20 ? .06 : 0);
+  if (Math.random() < r){
+    SFX.zap(); flash("#ffe14d"); setTimeout(() => flash("#fff"), 160);
+    S.accidents++; S.health = clamp(S.health - ri(35, 55), 0, 100);
+    J.risk = 0;
+    const lost = ri(240, 420);
+    log(`⚡💥 <b>Électrisation</b> chez ${J.c.who}. Passage aux urgences de Melun.`);
+    showModal("⚡ ÉLECTRISATION", "", `
+      <p style="font-size:42px;text-align:center;margin:0">⚡🤕⚡</p>
+      <div class="fb-bad"><b>Tu as pris le jus.</b> La main crispée sur le conducteur, une seconde qui dure une éternité. Tu es seul : personne pour couper le courant.</div>
+      <p>Causes : ${J.errors.join(", ") || "fatigue"}. Les 5 étapes de la consignation et les EPI ne sont pas une formalité : <b>c'est ce qui te ramène chez toi le soir</b>.</p>
+      <p>Urgences, ECG, surveillance : <b>${dur(lost)}</b> perdues. Le client ne sera pas facturé et ne laisse pas un bon avis.</p>
+      <div class="foot"><button onclick="afterAccident(${lost})">Quitter l'hôpital</button></div>`);
+    return true;
+  }
+  return false;
+}
+function afterAccident(lost){
+  closeModal();
+  S.calls = S.calls.filter(x => x !== J.c);
+  addReview(2, J.c.who);
+  advance(lost);
+  S.at = "melun"; S.van = {x:TOWN.melun.x, y:TOWN.melun.y};
+  J = null; renderAll();
+  if (S.health <= 0) endGame("sante");
+}
+
+/* ---- Diagnostic : différentiel qui saute (isolement) ---- */
+function stepDiagDiff(){
+  const sc = J.sc; J.meas = J.meas || {};
+  const mt = S.upg.megger ? 2 : 6;
+  jobModal(`
+    <p>Le différentiel 30 mA déclenche. Circuits consignés : mesure l'<b>isolement</b> de chaque départ au <b>mégohmmètre sous 500 V continu</b> (${mt} min par mesure), puis désigne le circuit en défaut.</p>
+    <div class="info">📘 NF C 15-100 : sous 500 V continu, la résistance d'isolement doit être d'au moins <b>0,5 MΩ</b>.</div>
+    <div class="tab"><div class="rail">
+      <div class="mod id off"><b>ID 40 A</b><div class="lev"></div>30 mA type A<div class="val">déclenché</div></div>
+      ${sc.circuits.map((n, i) => `<div class="mod" data-i="${i}"><b>${n}</b><div class="lev"></div><div class="val" id="mv${i}">${J.meas[i] !== undefined ? fmtMeg(sc.values[i]) : "?"}</div></div>`).join("")}
+    </div></div>
+    <p style="margin-top:12px">Mode : <span class="seg"><button id="mM" class="on">📏 Mesurer</button><button id="mD">🎯 Désigner le défaut</button></span></p>
+    <div id="dfb"></div>`);
+  let mode = "m";
+  $("#mM").onclick = () => { mode = "m"; $("#mM").classList.add("on"); $("#mD").classList.remove("on"); };
+  $("#mD").onclick = () => { mode = "d"; $("#mD").classList.add("on"); $("#mM").classList.remove("on"); };
+  document.querySelectorAll(".rail .mod[data-i]").forEach(m => m.onclick = () => {
+    const i = +m.dataset.i;
+    if (mode === "m"){
+      if (J.meas[i] !== undefined) return;
+      J.meas[i] = 1; SFX.click(); spend(mt);
+      m.classList.add("meas"); $("#mv" + i).textContent = fmtMeg(sc.values[i]);
+      $("#box header .st").textContent = `⏱ sur place : ${dur(J.t)} · ${hhmm(S.min)}`;
+    } else {
+      if (i === sc.faultIdx){
+        SFX.ok(); m.classList.add("good");
+        $("#dfb").innerHTML = `<div class="fb-ok">✅ Trouvé : <b>${sc.circuits[i]}</b> à ${fmtMeg(sc.values[i])}. ${sc.fault.cause}</div><div class="foot"><button onclick="nextStep()">Passer à la réparation ▶</button></div>`;
+      } else {
+        SFX.bad(); m.classList.add("wrong"); J.errors.push("Diagnostic"); spend(15);
+        const v = sc.values[i];
+        $("#dfb").innerHTML = `<div class="fb-bad">❌ Ce n'est pas ce circuit${J.meas[i] !== undefined && v < 2 ? ` : ${fmtMeg(v)} c'est faible mais <b>≥ 0,5 MΩ</b>, donc acceptable (à surveiller)` : ""}. Tu remets sous tension… ça redéclenche. 15 min perdues.</div>`;
+      }
+    }
+  });
+}
+function fmtMeg(v){ return v >= 100 ? "> " + Math.floor(v / 50) * 50 + " MΩ" : String(v).replace(".", ",") + " MΩ"; }
+
+/* ---- Diagnostic : circuit en panne (tension) ---- */
+function stepDiagPanne(){
+  const sc = J.sc; J.meas = J.meas || {}; J.seg = null;
+  const mt = S.upg.pince ? 1 : 3;
+  const parts = [];
+  sc.pts.forEach((p, i) => {
+    if (i) parts.push(`<div class="wire" data-s="${i}" title="Le défaut est ici"></div>`);
+    parts.push(`<div class="pt" data-i="${i}"><b>${p}</b><div class="val" id="pv${i}">?</div></div>`);
+  });
+  jobModal(`
+    <p>Mesurage <b>sous tension</b> (avec tes EPI) : relève la tension <b>phase–neutre</b> le long du circuit au multimètre (${mt} min par point). Trouve où le courant s'arrête, puis clique sur le <b>tronçon</b> en défaut.</p>
+    ${!J.epi.has("gants") || !J.epi.has("ecran") ? `<div class="alert">⚠️ Tu mesures sous tension sans gants isolants ou sans écran facial…</div>` : ""}
+    <div class="chain">${parts.join("")}</div>
+    <div id="dfb"></div>`);
+  if (!J.epi.has("gants") || !J.epi.has("ecran")) J.risk += .05;
+  document.querySelectorAll(".pt").forEach(m => m.onclick = () => {
+    const i = +m.dataset.i; if (J.meas[i]) return;
+    J.meas[i] = 1; SFX.click(); spend(mt);
+    const v = i < sc.breakIdx ? (229 + ri(0, 4)) : 0;
+    m.classList.add(v ? "v230" : "v0"); $("#pv" + i).textContent = v + " V";
+    $("#box header .st").textContent = `⏱ sur place : ${dur(J.t)} · ${hhmm(S.min)}`;
+  });
+  document.querySelectorAll(".wire").forEach(w => w.onclick = () => {
+    const s = +w.dataset.s;
+    if (s === sc.breakIdx){
+      SFX.ok(); w.classList.add("sel");
+      $("#dfb").innerHTML = `<div class="fb-ok">✅ Défaut localisé entre <b>${sc.pts[s - 1]}</b> et <b>${sc.pts[s]}</b>. ${sc.cause}</div><div class="foot"><button onclick="nextStep()">Consigner et réparer ▶</button></div>`;
+    } else {
+      SFX.bad(); J.errors.push("Diagnostic"); spend(12);
+      $("#dfb").innerHTML = `<div class="fb-bad">❌ Tu ouvres la mauvaise boîte : tout est sain ici. 12 min perdues. Le défaut est juste après le <b>dernier point à 230 V</b>.</div>`;
+    }
+  });
+}
+
+/* ---- Création de circuit ---- */
+function stepCircuit(){
+  const cc = J.sc.cc;
+  jobModal(`
+    <p><b>${cc.q}</b> — choisis le matériel selon la <b>NF C 15-100</b>.</p>
+    <div class="form">
+      <label>Section des conducteurs</label><select id="sSec"><option value="">—</option><option value="1.5">1,5 mm²</option><option value="2.5">2,5 mm²</option><option value="6">6 mm²</option><option value="10">10 mm²</option></select>
+      <label>Disjoncteur</label><select id="sDj"><option value="">—</option><option>10</option><option>16</option><option>20</option><option>32</option><option>40</option></select>
+      <label>Protection différentielle</label><select id="sDf"><option value="">—</option><option value="AC">30 mA type AC</option><option value="A">30 mA type A</option><option value="300">300 mA</option><option value="500">500 mA (disjoncteur de branchement)</option></select>
+    </div>
+    <div id="dfb"></div>
+    <div class="foot"><button onclick="validCircuit()">Valider le choix ▶</button></div>`);
+}
+function validCircuit(){
+  const cc = J.sc.cc, sec = $("#sSec").value, dj = $("#sDj").value, df = $("#sDf").value;
+  if (!sec || !dj || !df){ toast("Choisis les trois éléments."); return; }
+  const okSD = cc.ok.some(([s, d]) => s === sec && d === dj), okDf = df === "A";
+  spend(10);
+  if (okSD && okDf){
+    SFX.ok();
+    $("#dfb").innerHTML = `<div class="fb-ok">✅ Parfait. ${cc.expl} Protection 30 mA <b>type A</b> : le type AC n'est plus admis par la NF C 15-100 version 2024.</div>`;
+  } else {
+    SFX.bad(); J.errors.push("Choix technique");
+    if (!okSD) J.risk += .03;
+    $("#dfb").innerHTML = `<div class="fb-bad">❌ ${okSD ? "" : "Section / calibre incorrects. "}${okDf ? "" : "Différentiel : il faut du 30 mA type A (type AC exclu depuis la version 2024, 300/500 mA ne protègent pas les personnes). "}<br>La bonne réponse : ${cc.expl} Tu corriges ton erreur (+20 min).</div>`;
+    spend(20);
+  }
+  $("#box .foot").outerHTML = `<div class="foot"><button onclick="nextStep()">Continuer ▶</button></div>`;
+}
+
+/* ---- Mise en sécurité : visite ---- */
+function stepSecu(){
+  const obs = J.sc.obs; J.secuAns = {};
+  jobModal(`
+    <p>Tour de l'installation. Pour chaque constat, indique s'il est <b>conforme</b> ou à <b>mettre en sécurité</b>. Les travaux validés seront chiffrés au devis.</p>
+    ${obs.map((o, i) => `<div class="client" style="align-items:center"><div style="flex:1">🔎 ${o.t}</div>
+      <span class="seg" data-i="${i}"><button data-v="ok">✔ Conforme</button><button data-v="nc">⚠ Non conforme</button></span></div>`).join("")}
+    <div id="dfb"></div>
+    <div class="foot"><button onclick="validSecu()">Présenter le devis au client ▶</button></div>`);
+  document.querySelectorAll(".seg[data-i]").forEach(sg => sg.querySelectorAll("button").forEach(b => b.onclick = () => {
+    SFX.click(); sg.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); J.secuAns[sg.dataset.i] = b.dataset.v;
+  }));
+  spend(25);
+}
+function validSecu(){
+  const obs = J.sc.obs;
+  if (Object.keys(J.secuAns).length < obs.length){ toast("Réponds pour chaque constat."); return; }
+  let good = 0, missed = [], fake = [];
+  J.sc.mat = []; J.sc.durRep = 0;
+  obs.forEach((o, i) => {
+    const a = J.secuAns[i] === "nc";
+    if (a === o.nc) good++;
+    if (o.nc && !a) missed.push(o.t);
+    if (!o.nc && a) fake.push(o.t);
+    if (o.nc && a){ J.sc.mat.push(...o.mat); J.sc.durRep += o.dur; }
+  });
+  document.querySelectorAll(".seg[data-i]").forEach(sg => { const o = obs[+sg.dataset.i]; sg.parentElement.style.borderColor = (J.secuAns[sg.dataset.i] === "nc") === o.nc ? "var(--ok)" : "var(--bad)"; });
+  if (missed.length){ J.errors.push("Visite"); J.missedSecu = missed.length; }
+  if (fake.length){ J.errors.push("Travaux inutiles"); J.fakeSecu = fake.length; J.sc.durRep += fake.length * 20; }
+  if (!J.sc.durRep) J.sc.durRep = 15;
+  (missed.length || fake.length) ? SFX.bad() : SFX.ok();
+  $("#dfb").innerHTML = (missed.length || fake.length)
+    ? `<div class="fb-bad">${missed.length ? `⚠️ Danger non signalé : <b>${missed.join(" ; ")}</b>. Si un accident survient, ta responsabilité (et ta décennale) sera recherchée. ` : ""}${fake.length ? `💸 Travaux non justifiés proposés : <b>${fake.join(" ; ")}</b>. Le client le sentira.` : ""}</div>`
+    : `<div class="fb-ok">✅ Diagnostic sans faute : ${good}/${obs.length}. Le client signe le devis.</div>`;
+  $("#box .foot").outerHTML = `<div class="foot"><button onclick="nextStep()">Continuer ▶</button></div>`;
+}
+
+/* ---- Réparation : matériel ---- */
+function needCount(mat){ const n = {}; mat.forEach(m => n[m] = (n[m] || 0) + 1); return n; }
+function stepRepair(){
+  const need = needCount(J.sc.mat);
+  const lack = Object.entries(need).filter(([k, q]) => (S.stock[k] || 0) < q);
+  const rows = Object.entries(need).map(([k, q]) => `<tr><td>${ITEMS[k].ic} ${ITEMS[k].n}</td><td class="p">${q}</td><td class="p" style="color:${(S.stock[k] || 0) >= q ? "#137a48" : "#c0262c"}">${S.stock[k] || 0} en stock</td></tr>`).join("");
+  jobModal(`
+    <p>Travaux prévus : <b>${dur(J.sc.durRep)}</b>.</p>
+    ${rows ? `<table class="f"><tr><th>Matériel nécessaire</th><th class="p">Qté</th><th class="p">Camion</th></tr>${rows}</table>` : `<p class="info">Aucune fourniture nécessaire.</p>`}
+    ${lack.length ? `<div class="alert">📦 Il manque du matériel dans le camion. Le comptoir de Vaux-le-Pénil est ${shopOpen() ? "ouvert" : "<b>fermé</b> à cette heure"}.</div>` : ""}
+    <div class="foot">
+      ${lack.length ? `<button class="sec" onclick="repairLater()">Poser un provisoire et revenir avec la pièce</button>
+        <button class="warn" onclick="repairShop()" ${shopOpen() ? "" : "disabled"}>Aller-retour au comptoir (${Math.round(dist(J.c.town, "vaux") * 2 * MIN_PER_KM + 15)} min)</button>`
+        : `<button onclick="doRepair()">🔧 Réaliser les travaux</button>`}
+    </div>`);
+}
+function shopOpen(){ const m = S.min % 1440, d = dateOf(S.day); return d.getDay() !== 0 && !FERIES.includes(iso(d)) && m >= 420 && m < 1080; }
+function repairShop(){
+  const km = dist(J.c.town, "vaux") * 2, m = km * MIN_PER_KM + 15;
+  S.km += km; S.money -= km * KM_COST; S.achats += km * KM_COST;
+  const need = needCount(J.sc.mat);
+  let cost = 0;
+  Object.entries(need).forEach(([k, q]) => { const buy = Math.max(0, q - (S.stock[k] || 0)); if (buy){ S.stock[k] = (S.stock[k] || 0) + buy; cost += buy * ITEMS[k].a; } });
+  S.money -= cost; S.achats += cost;
+  log(`🏬 Aller-retour express au comptoir : ${eur(cost)} de matériel.`);
+  J.notes.push("Aller-retour comptoir"); spend(m);
+  stepRepair();
+}
+function repairLater(){
+  log(`🩹 Provisoire posé chez ${J.c.who}. Retour à planifier avec la pièce.`);
+  const c = J.c;
+  c.retour = true; c.urg = false; c.accepted = false; c.t0 = S.day * 1440 + S.min; c.ttl = 99999;
+  c.scen = {...c.scen, title:"Retour avec la pièce", phone:"Retour avec la pièce manquante", mat:J.sc.mat, durRep:J.sc.durRep};
+  c.prevErrors = J.errors.slice();
+  J.partial = true; spend(15);
+  stepFacture();
+}
+function doRepair(){
+  const need = needCount(J.sc.mat);
+  Object.entries(need).forEach(([k, q]) => { S.stock[k] -= q; J.used.push([k, q]); });
+  if (S.energy < 20 && Math.random() < .3){ J.errors.push("Fatigue"); toast("😵 Fatigue : tu t'y reprends à deux fois (+20 min)"); spend(20); }
+  spend(J.sc.durRep);
+  J.done = true;
+  SFX.ok();
+  jobModal(`<div class="fb-ok">🔧 Travaux terminés. Remise sous tension : déconsignation, essai du différentiel au bouton test, contrôle de fonctionnement. Tout est OK.</div>
+    <div class="foot"><button onclick="nextStep()">Établir la facture ▶</button></div>`);
+}
+
+/* ---- Facture ---- */
+function stepFacture(){
+  if (J.step !== J.steps.indexOf("Facture")) J.step = J.steps.indexOf("Facture");
+  const c = J.c;
+  J.f = {depl:J.wasRetour ? "neant" : (J.wasUrg ? "urg" : "std"), tva:10};
+  renderFacture();
+}
+function computeBill(){
+  const rate = TARIF[J.slot].h, d = DEPL[J.f.depl];
+  const extra = Math.max(0, Math.ceil((J.t - 60) / 30 - 1e-9));
+  const lines = [[`Forfait d'intervention ${TARIF[J.slot].nom.toLowerCase()} : déplacement ${J.f.depl === "neant" ? "néant" : J.f.depl === "urg" ? "urgent" : "standard"} + 1re heure`, d + rate]];
+  if (extra) lines.push([`Main d'œuvre ${TARIF[J.slot].nom.toLowerCase()} — ${extra} demi-heure(s) entamée(s)`, extra * rate / 2]);
+  J.used.forEach(([k, q]) => lines.push([`${ITEMS[k].n} × ${q}`, ITEMS[k].v * q]));
+  const ht = lines.reduce((s, l) => s + l[1], 0), tva = Math.round(ht * J.f.tva) / 100;
+  return {lines, ht, tva, ttc:ht + tva};
+}
+function renderFacture(){
+  const b = computeBill();
+  jobModal(`
+    <p>Temps passé sur place : <b>${dur(J.t)}</b> · arrivée ${hhmm(J.arriveMin)} → créneau <b>${TARIF[J.slot].nom}</b>. Chaque demi-heure entamée au-delà de la 1<sup>re</sup> heure est due.</p>
+    <p>Client : <b>${J.c.who}</b> — ${J.c.lg.l}${J.partial ? " · <i>intervention partielle (provisoire)</i>" : ""}</p>
+    <div>Déplacement : <span class="seg" id="fD">
+      <button data-v="std">Standard 40,00 €</button><button data-v="urg">Urgent 50,00 €</button><button data-v="neant">Néant (retour/SAV)</button></span></div>
+    <div>Taux de TVA : <span class="seg" id="fT"><button data-v="10">10 %</button><button data-v="20">20 %</button></span>
+      <small style="color:#5d6b8c">10 % : logement de plus de 2 ans (attestation client). 20 % : neuf, local pro.</small></div>
+    <table class="f" style="margin-top:8px"><tr><th>Désignation</th><th class="p">Montant HT</th></tr>
+      ${b.lines.map(l => `<tr><td>${l[0]}</td><td class="p">${eur(l[1])}</td></tr>`).join("")}
+      <tr><td><b>Total HT</b></td><td class="p"><b>${eur(b.ht)}</b></td></tr>
+      <tr><td>TVA ${J.f.tva} %</td><td class="p">${eur(b.tva)}</td></tr>
+      <tr class="tot"><td>Total TTC</td><td class="p">${eur(b.ttc)}</td></tr></table>
+    <div class="foot"><button onclick="encaisser()">🧾 Remettre la facture</button></div>`);
+  document.querySelectorAll("#fD button").forEach(x => { x.classList.toggle("on", x.dataset.v === J.f.depl); x.onclick = () => { J.f.depl = x.dataset.v; renderFacture(); }; });
+  document.querySelectorAll("#fT button").forEach(x => { x.classList.toggle("on", +x.dataset.v === J.f.tva); x.onclick = () => { J.f.tva = +x.dataset.v; renderFacture(); }; });
+}
+function encaisser(){
+  const b = computeBill(), c = J.c;
+  const remarks = [];
+  let stars = 5;
+  // attente
+  if (J.wait > (c.urg ? 75 : 200)){ stars -= 1; remarks.push("Attente longue"); }
+  // erreurs techniques
+  const errs = J.errors.filter(e => !["EPI","Consignation","Sous tension"].includes(e));
+  stars -= Math.min(2, errs.length * .7);
+  if (J.missedSecu){ stars -= .5; }
+  if (J.fakeSecu){ stars -= 1; remarks.push("Travaux jugés inutiles"); }
+  // facturation
+  const expectedDepl = J.wasRetour ? "neant" : (J.wasUrg ? "urg" : "std");
+  if (J.f.depl !== expectedDepl){
+    if (DEPL[J.f.depl] > DEPL[expectedDepl]){ stars -= 1.2; remarks.push(J.wasRetour ? "Déplacement refacturé sur un retour" : "Déplacement urgent facturé sans urgence"); }
+    else remarks.push("Déplacement offert : manque à gagner");
+  }
+  if (J.f.tva !== c.lg.tva){
+    if (J.f.tva > c.lg.tva){ stars -= 1; remarks.push("TVA 20 % au lieu de 10 % : client surfacturé"); }
+    else { S.tvaRisk.push({who:c.who, amt:Math.round(b.ht * 10) / 100}); remarks.push("TVA 10 % sur un local pro / logement neuf : risque de redressement"); }
+  }
+  if (J.partial){ stars -= .5; }
+  if (c.prevErrors) stars -= Math.min(1, c.prevErrors.filter(e => !["EPI","Consignation","Sous tension"].includes(e)).length * .5);
+  stars = clamp(Math.round(stars), 1, 5);
+  // paiement
+  const mode = c.lg.tva === 20 && Math.random() < .6 ? "virement" : pick(["CB","CB","chèque","virement"]);
+  S.caHT += b.ht; S.weekCA = (S.weekCA || 0) + b.ht;
+  if (mode === "virement"){ S.unpaid.push({who:c.who, amt:b.ttc, days:ri(2, 6)}); }
+  else { S.money += b.ttc; SFX.cash(); }
+  if (!J.partial){ S.calls = S.calls.filter(x => x !== c); addReview(stars, c.who); }
+  else { S.calls = S.calls.filter(x => x !== c); S.calls.push(c); }
+  S.energy = clamp(S.energy - (c.type === "circuit" || c.type === "secu" ? 14 : 9), 0, 100);
+  log(`🧾 ${c.who} : ${eur(b.ttc)} TTC (${mode})${J.partial ? " — retour à prévoir" : " — " + "★".repeat(stars)}`);
+  showModal("Intervention terminée", "", `
+    <div class="client"><div class="av">${c.av}</div><div><b>${c.who}</b><br>
+      ${J.partial ? `<span class="q">« D'accord, je vous attends avec la pièce. Pas de déplacement en plus, hein ? »</span>`
+        : `<span class="stars" style="font-size:26px">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span><br><span class="q">« ${reviewText(stars)} »</span>`}</div></div>
+    <table class="f"><tr><td>Facturé TTC</td><td class="p">${eur(b.ttc)}</td></tr><tr><td>Paiement</td><td class="p">${mode === "virement" ? "virement à venir ⏳" : mode + " ✅"}</td></tr><tr><td>Temps sur place</td><td class="p">${dur(J.t)}</td></tr></table>
+    ${remarks.length ? `<div class="alert">📝 ${remarks.join(" · ")}</div>` : ""}
+    ${J.errors.length ? `<div class="info">À retravailler : ${[...new Set(J.errors)].join(", ")}</div>` : `<div class="fb-ok">🏆 Intervention parfaite !</div>`}
+    <div class="foot"><button onclick="closeJob()">Retour au camion</button></div>`);
+}
+function reviewText(s){
+  return pick({5:["Rapide, propre, explications claires. Je recommande JOE à 100 % !","Enfin un électricien qui explique ce qu'il fait. Merci Julien !","Au top, ponctuel et prix annoncé respecté."],
+    4:["Bon travail, un peu d'attente mais résultat impeccable.","Sérieux et efficace, je rappellerai."],
+    3:["Le problème est réglé mais ça a pris du temps.","Correct, sans plus."],
+    2:["Facture un peu salée pour ce que c'est.","Il a fallu s'y reprendre à plusieurs fois."],
+    1:["Très déçu, je ne recommande pas.","Cher et pas sérieux."]}[s]);
+}
+function closeJob(){ closeModal(); J = null; renderAll(); save(); if (S.health <= 0) endGame("sante"); if (S.money < -1500) endGame("faillite"); }
+function addReview(s, who){ S.reviews.push(s); S.reviews = S.reviews.slice(-30); S.rep = S.reviews.reduce((a, b) => a + b, 0) / S.reviews.length; renderHUD(); }
+
+/* =====================================================================
+   COMPTOIR, BUREAU, SOMMEIL
+   ===================================================================== */
+function openShop(){
+  if (!shopOpen()){ showModal("🏬 Comptoir fournisseur — Vaux-le-Pénil", "", `<p>Rideau baissé : le comptoir est ouvert du lundi au samedi, de 7h00 à 18h00.</p><div class="foot"><button onclick="closeModal()">Tant pis</button></div>`); return; }
+  const cart = {};
+  const draw = () => {
+    const tot = Object.entries(cart).reduce((s, [k, q]) => s + ITEMS[k].a * q, 0);
+    showModal("🏬 Comptoir fournisseur — Vaux-le-Pénil", "", `
+      <p>Prix d'achat pro HT. Trésorerie : <b>${eur(S.money)}</b></p>
+      <table class="f"><tr><th>Article</th><th class="p">Prix</th><th class="p">Camion</th><th class="p">Panier</th></tr>
+      ${Object.entries(ITEMS).map(([k, it]) => `<tr><td>${it.ic} ${it.n}</td><td class="p">${eur(it.a)}</td><td class="p">${S.stock[k] || 0}</td>
+        <td class="p"><button class="sec" style="padding:2px 9px" data-k="${k}" data-d="-1">−</button> <b>${cart[k] || 0}</b> <button style="padding:2px 9px" data-k="${k}" data-d="1">+</button></td></tr>`).join("")}
+      <tr class="tot"><td colspan="3">Total panier</td><td class="p">${eur(tot)}</td></tr></table>
+      <div class="foot"><button class="sec" onclick="closeModal()">Partir sans rien</button><button id="bBuy" ${tot ? "" : "disabled"}>Payer et charger le camion (15 min)</button></div>`);
+    document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { const k = b.dataset.k; cart[k] = Math.max(0, (cart[k] || 0) + +b.dataset.d); SFX.click(); draw(); });
+    $("#bBuy").onclick = () => {
+      Object.entries(cart).forEach(([k, q]) => S.stock[k] = (S.stock[k] || 0) + q);
+      S.money -= tot; S.achats += tot; advance(15); log(`🏬 Achat comptoir : ${eur(tot)} HT`); SFX.cash(); closeModal(); renderAll();
+    };
+  };
+  draw();
+}
+function openOffice(){
+  showModal("🏠 Bureau — 433 rue de la Gare", "", `
+    <p>Investir dans l'entreprise. Trésorerie : <b>${eur(S.money)}</b></p>
+    <div class="grid">${UPGRADES.map(u => `<div class="opt ${S.upg[u.id] ? "good" : ""}"><b>${u.n}</b><small>${u.d}</small>
+      <div style="margin-top:8px">${S.upg[u.id] ? "✅ Acquis" : `<button data-u="${u.id}" ${S.money < u.p ? "disabled" : ""}>${eur(u.p)}</button>`}</div></div>`).join("")}</div>
+    <h3 style="color:var(--navy)">Stock du camion</h3>
+    <table class="f">${Object.entries(ITEMS).map(([k, it]) => `<tr><td>${it.ic} ${it.n}</td><td class="p">${S.stock[k] || 0}</td></tr>`).join("")}</table>
+    <h3 style="color:var(--navy)">Factures en attente de paiement</h3>
+    ${S.unpaid.length ? `<table class="f">${S.unpaid.map(u => `<tr><td>${u.who}${u.relance ? " (relancé)" : ""}</td><td class="p">${eur(u.amt)}</td></tr>`).join("")}</table>` : "<p>Aucune 👍</p>"}
+    <div class="foot"><button onclick="closeModal()">Fermer</button></div>`);
+  document.querySelectorAll("[data-u]").forEach(b => b.onclick = () => {
+    const u = UPGRADES.find(x => x.id === b.dataset.u); if (S.money < u.p) return;
+    S.money -= u.p; S.achats += u.p; S.upg[u.id] = true; SFX.cash(); log(`🛠️ Investissement : ${u.n} (${eur(u.p)})`); openOffice(); renderAll();
+  });
+}
+function sleep(){
+  if (S.at !== "dammarie" || S.drive) return;
+  S.sleeping = true; renderActions();
+  const now0 = S.day * 1440 + S.min;
+  const wakeAt = S.min >= 1080 ? (S.day + 1) * 1440 + 420 : S.min < 420 ? S.day * 1440 + 420 : now0 + 120;
+  log(S.min >= 1080 || S.min < 420 ? "😴 Au lit." : "😴 Petite sieste de 2 h.");
+  const run = () => {
+    if (!S.sleeping) return;
+    // une nuit = pas de 15 min ; le sommeil recharge
+    S.energy = clamp(S.energy + 2.2, 0, 100);
+    advance(15);
+    if (S.over) return;
+    const night = S.min < 480 || S.min >= 1320;
+    // appel d'urgence nocturne
+    if (night && Math.random() < .018){
+      const c = newCall(true);
+      S.sleeping = false;
+      showModal("📞 Le téléphone sonne en pleine nuit", hhmm(S.min), `
+        <div class="client"><div class="av">${c.av}</div><div><b>${c.who}</b> — ${TOWN[c.town].n}<br><span class="q">« ${c.scen.phone} »</span></div></div>
+        <div class="info">Créneau ${TARIF[slotAt(S.day, S.min)].nom} : forfait urgent <b>${eur(DEPL.urg + TARIF[slotAt(S.day, S.min)].h)} HT</b>. Énergie actuelle : ${Math.round(S.energy)}/100.</div>
+        <div class="foot"><button class="sec" onclick="nightRefuse(${c.id})">Laisser sonner et dormir</button><button class="warn" onclick="nightGo(${c.id})">J'y vais 🚐</button></div>`);
+      renderAll(); return;
+    }
+    if (S.day * 1440 + S.min >= wakeAt){ S.sleeping = false; log(`⏰ Réveil, énergie ${Math.round(S.energy)}/100.`); renderAll(); save(); return; }
+    renderHUD();
+    setTimeout(run, 40);
+  };
+  run();
+}
+function nightRefuse(id){ closeModal(); S.calls = S.calls.filter(c => c.id !== id); log("📵 Appel de nuit ignoré."); sleep(); }
+function nightGo(id){ closeModal(); S.energy = clamp(S.energy - 8, 0, 100); acceptCall(id); }
+function wakeUp(){ S.sleeping = false; log("☕ Debout !"); renderAll(); }
+
+/* =====================================================================
+   FIN DE PARTIE
+   ===================================================================== */
+function endGame(why){
+  if (S.over) return; S.over = true; S.sleeping = false; S.drive = null;
+  const unp = S.unpaid.reduce((s, u) => s + u.amt, 0);
+  const score = Math.round(S.caHT + (S.money - 1800) * .5 + S.rep * 400 - S.accidents * 800 + S.perfectConsign * 40);
+  let grade = "Apprenti en galère";
+  if (why === "fin"){
+    if (S.accidents === 0 && S.rep >= 4.5 && S.money > 3000) grade = "⚡ Légende de Seine-et-Marne";
+    else if (S.accidents === 0 && S.rep >= 4.2) grade = "Électricien de confiance";
+    else if (S.rep >= 3.5) grade = "Artisan solide";
+  }
+  const titre = why === "fin" ? "🎆 Bonne année 2027 !" : why === "sante" ? "🚑 Arrêt de travail" : "📉 Trésorerie à sec";
+  const txt = why === "fin" ? "Trois semaines de dépannages bouclées, fêtes comprises." : why === "sante" ? "Ton corps a dit stop. Seul dans l'entreprise, chaque accident met tout en pause : la sécurité, c'est aussi la survie de la boîte." : "La banque n'a plus suivi. Facturer juste et se faire payer, c'est aussi du métier.";
+  localStorage.removeItem("joe-jeu-save");
+  showModal(titre, "", `
+    <p>${txt}</p>
+    <table class="f">
+      <tr><td>Interventions</td><td class="p">${S.inter}</td></tr>
+      <tr><td>Chiffre d'affaires HT</td><td class="p">${eur(S.caHT)}</td></tr>
+      <tr><td>Trésorerie finale</td><td class="p">${eur(S.money)}</td></tr>
+      <tr><td>Virements encore attendus</td><td class="p">${eur(unp)}</td></tr>
+      <tr><td>Kilomètres</td><td class="p">${Math.round(S.km)} km</td></tr>
+      <tr><td>Note Google</td><td class="p"><span class="stars">${"★".repeat(Math.round(S.rep))}</span> ${S.rep.toFixed(1).replace(".", ",")}/5</td></tr>
+      <tr><td>Consignations parfaites</td><td class="p">${S.perfectConsign}</td></tr>
+      <tr><td>Accidents</td><td class="p">${S.accidents}</td></tr>
+      <tr class="tot"><td>Score — ${grade}</td><td class="p">${score.toLocaleString("fr-FR")} pts</td></tr></table>
+    <div class="foot"><button onclick="location.reload()">Rejouer</button></div>`);
+}
+
+/* =====================================================================
+   RENDU UI
+   ===================================================================== */
+function modalOpen(){ return $("#modal").classList.contains("on"); }
+function showModal(title, st, html){ $("#box").innerHTML = `<header><h2>${title}</h2><span class="st">${st}</span></header><div class="bd">${html}</div>`; $("#modal").classList.add("on"); $("#box").scrollTop = 0; }
+function closeModal(){ $("#modal").classList.remove("on"); renderAll(); }
+function renderHUD(){
+  if (!S) return;
+  const sl = slotAt(S.day, S.min);
+  $("#hDate").textContent = "📅 " + dayLabel(S.day) + ` (J${S.day}/${LAST_DAY})`;
+  $("#hTime").textContent = "🕐 " + hhmm(S.min);
+  $("#hSlot").textContent = `${TARIF[sl].nom} · ${eur(TARIF[sl].h)}/h`;
+  $("#hMoney").innerHTML = `💶 <b style="color:${S.money < 0 ? "#ff8a8a" : "#9ff0c4"}">${eur(S.money)}</b>`;
+  $("#hRep").innerHTML = `<span class="stars">★</span> ${S.rep.toFixed(1).replace(".", ",")}`;
+  const bar = (v, c) => `<span class="bar"><i style="width:${v}%;background:${c}"></i></span>`;
+  $("#hEnergy").innerHTML = `⚡ Énergie ${bar(S.energy, S.energy < 25 ? "#e5484d" : S.energy < 50 ? "#FF7A1A" : "#22b573")}`;
+  $("#hHealth").innerHTML = `❤️ Santé ${bar(S.health, S.health < 40 ? "#e5484d" : "#22b573")}`;
+}
+function renderActions(){
+  if (!S) return;
+  const home = S.at === "dammarie", busy = !!S.drive || S.sleeping;
+  const where = S.drive ? `🚐 En route vers ${TOWN[S.drive.to].n}…` : S.sleeping ? "💤 Repos au siège" : `📍 ${TOWN[S.at].n}`;
+  $("#actions").innerHTML = `
+    <div style="width:100%;color:var(--mut);font-size:13px">${where}</div>
+    ${S.sleeping ? `<button class="warn" onclick="wakeUp()">⏰ Se lever</button>` : `
+    <button class="sec" onclick="goTo('dammarie','home')" ${busy || home ? "disabled" : ""}>🏠 Siège</button>
+    <button class="sec" onclick="goTo('vaux','shop')" ${busy ? "disabled" : ""}>🏬 Comptoir</button>
+    <button class="sec" onclick="openOffice()" ${busy || !home ? "disabled" : ""} title="Au siège uniquement">💼 Bureau</button>
+    <button class="sec" onclick="sleep()" ${busy || !home ? "disabled" : ""} title="Au siège uniquement">😴 Dormir</button>
+    <button onclick="toggleSpeed()">⏩ x${S.speed}</button>`}`;
+}
+function toggleSpeed(){ S.speed = S.speed === 1 ? 3 : S.speed === 3 ? 6 : 1; renderActions(); }
+let lastCallsHtml = "";
+function renderCalls(){
+  if (!S) return;
+  const now = S.day * 1440 + S.min;
+  $("#nCalls").textContent = S.calls.length ? `(${S.calls.length})` : "";
+  const html = S.calls.length ? S.calls.map(c => {
+    const left = c.retour ? null : Math.max(0, c.ttl - (now - c.t0));
+    const km = S.at ? dist(S.at, c.town) : null;
+    return `<div class="call ${c.retour ? "retour" : c.urg ? "urg" : ""}">
+      <div class="t">${c.retour ? '<span class="tag r">RETOUR</span>' : c.urg ? '<span class="tag u">URGENT</span>' : '<span class="tag">À PLANIFIER</span>'}${c.who} — ${TOWN[c.town].n}</div>
+      <div class="d">« ${c.scen.phone} »${S.upg.fiche ? `<br>📋 ${c.lg.l} · matériel probable : ${(c.scen.mat || []).map(m => ITEMS[m].n).join(", ") || "à voir sur place"}` : ""}
+        ${left !== null ? `<br>⏳ patiente encore ~${dur(Math.ceil(left / 10) * 10)}` : ""}${km ? ` · 🚐 ${Math.round(km * MIN_PER_KM)} min` : ""}</div>
+      <div class="row"><button onclick="acceptCall(${c.id})" ${S.drive || S.sleeping ? "disabled" : ""}>Y aller</button><button class="sec" onclick="refuseCall(${c.id})">Décliner</button></div></div>`;
+  }).join("") : `<div style="color:var(--mut);font-size:13px;padding:4px 0 10px">Le téléphone est calme… Profites-en pour passer au comptoir.</div>`;
+  if (html !== lastCallsHtml){ lastCallsHtml = html; $("#calls").innerHTML = html; }
+}
+function renderLog(){ $("#log").innerHTML = S.log.map(l => `<div>${l}</div>`).join(""); }
+function renderAll(){ renderHUD(); renderActions(); renderCalls(); renderLog(); }
+
+/* =====================================================================
+   BOUCLE
+   ===================================================================== */
+let last = performance.now(), acc = 0, uiAcc = 0;
+function loop(t){
+  const dt = Math.min(100, t - last); last = t;
+  if (S && !S.over && !modalOpen() && !S.sleeping){
+    if (S.drive) tickDrive(dt);
+    else { acc += dt * S.speed; while (acc >= 150){ acc -= 150; advance(1); if (S.over) break; } }
+    uiAcc += dt; if (uiAcc > 400){ uiAcc = 0; renderHUD(); renderCalls(); }
+  }
+  if (S && !S.over && !modalOpen() && !J && S.notices && S.notices.length){ const [ti, h] = S.notices.shift(); showModal(ti, "", h); }
+  drawMap(t);
+  requestAnimationFrame(loop);
+}
+function startGame(st){
+  S = st; $("#title").style.display = "none";
+  resize(); renderAll();
+  if (!S.log.length){
+    log("☕ Lundi 7h30. Café, camion chargé, téléphone allumé. Les fêtes approchent : les tableaux vont chauffer.");
+    setTimeout(() => { if (!S.calls.length) newCall(); }, 2500);
+  }
+}
+window.addEventListener("resize", resize);
+$("#bNew").onclick = () => { SFX.click(); localStorage.removeItem("joe-jeu-save"); startGame(newState()); };
+if (load()){ $("#bCont").style.display = ""; $("#bCont").onclick = () => startGame(load()); }
+resize(); requestAnimationFrame(loop);
+window.__joe = {get S(){ return S; }, get J(){ return J; }, newCall, advance};
+</script>
+</body>
+</html>
