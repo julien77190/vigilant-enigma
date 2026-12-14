@@ -33,3 +33,30 @@ La grille en vigueur depuis le 18/11/2026 :
 | Dimanche nuit / jour férié | 145,00 € |
 
 Déplacement 40,00 € HT standard / 50,00 € HT urgent. Les charges hebdomadaires, prix fournisseur et virements sont des **valeurs de jeu**, pas des chiffres réels.
+
+---
+
+# ⚡ Mission Sécurité — le jeu pour les visiteurs du site
+
+Dossier `jeu-site/` : un mini-jeu d'arcade de 3 à 4 minutes, en haute définition, destiné aux **visiteurs du site de JOE Électricité**.
+
+Le visiteur incarne Julien dans une maison en coupe. Il touche les dangers qui apparaissent (prise qui grésille, multiprise surchargée, fil dénudé, eau près d'une prise, enfant près d'une prise, disjoncteur déclenché, ampoule grillée), puis choisit le bon outil. Un danger ignoré peut prendre feu, et il faut alors l'extincteur CO₂ (jamais d'eau). Chaque danger réglé affiche un **conseil de sécurité**. L'écran final propose d'**appeler JOE Électricité**.
+
+- 3 niveaux : *Samedi matin*, *Soirée d'hiver*, *Réveillon de Noël* (neige, guirlandes, sapin).
+- Graphismes vectoriels nets à toutes les tailles (écrans Retina et 4K), camion JOE avec le logo, musique et bruitages générés dans le navigateur.
+- Ordinateur, tablette et téléphone (à l'horizontale, avec un bouton plein écran).
+- Aucun cookie, aucun traceur, aucun fichier externe : un seul fichier, `jeu-site/index.html`. Seuls le meilleur score et le réglage du son restent dans le navigateur.
+
+## Mettre le jeu sur le site
+
+1. Ouvrir `jeu-site/index.html` et régler le bloc `CONFIG` en haut du script : téléphone, et `contactUrl` pour afficher un bouton « Demander un devis » vers ta page contact.
+2. Déposer le fichier sur l'hébergement, par exemple à l'adresse `https://ton-site.fr/jeu/`.
+3. L'intégrer dans une page :
+
+```html
+<iframe src="/jeu/index.html" title="Mission Sécurité — le jeu de JOE Électricité"
+        style="width:100%;aspect-ratio:16/9;border:0;border-radius:16px"
+        allow="fullscreen" allowfullscreen loading="lazy"></iframe>
+```
+
+Les boutons de l'écran final ouvrent l'appel ou la page contact dans la fenêtre principale, pas dans le cadre.
